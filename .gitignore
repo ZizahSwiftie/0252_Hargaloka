@@ -1,0 +1,13 @@
+# Node.js / Backend
+node_modules/
+.env
+
+# Android Studio / Gradle
+*.iml
+.gradle/
+local.properties
+.idea/
+build/
+app/build/
+captures/
+.cxx/
