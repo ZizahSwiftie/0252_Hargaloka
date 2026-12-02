@@ -100,3 +100,83 @@ exports.login = async (req, res) => {
         return res.status(500).json({ message: 'Terjadi kesalahan server', error: error.message });
     }
 };
+
+// POST /api/auth/refresh (Rotasi Refresh Token - REQ-AUT-05 s.d. REQ-AUT-07)
+exports.refresh = async (req, res) => {
+    try {
+        const { refreshToken } = req.body;
+        if (!refreshToken) {
+            return res.status(401).json({ message: 'Refresh token wajib dikirim' });
+        }
+
+        // Verifikasi signature & masa berlaku JWT refresh token
+        let decoded;
+        try {
+            decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+        } catch (err) {
+            return res.status(401).json({ message: 'Refresh token tidak valid atau kedaluwarsa' });
+        }
+
+        const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+        const [rows] = await db.query(
+            'SELECT * FROM refresh_tokens WHERE token_hash = ? AND user_id = ? AND revoked = FALSE AND expires_at > NOW()',
+            [tokenHash, decoded.id]
+        );
+
+        if (rows.length === 0) {
+            return res.status(401).json({ message: 'Refresh token sudah dicabut atau tidak ditemukan' });
+        }
+
+        // Cabut token lama (rotasi token)
+        await db.query('UPDATE refresh_tokens SET revoked = TRUE WHERE id = ?', [rows[0].id]);
+
+        const [users] = await db.query('SELECT id, name, email FROM users WHERE id = ?', [decoded.id]);
+        if (users.length === 0) {
+            return res.status(401).json({ message: 'User tidak ditemukan' });
+        }
+
+        // Terbitkan pasangan token baru
+        const newTokens = generateTokens(users[0]);
+        const newHash = crypto.createHash('sha256').update(newTokens.refreshToken).digest('hex');
+        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+        await db.query(
+            'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
+            [users[0].id, newHash, expiresAt]
+        );
+
+        return res.status(200).json({
+            accessToken: newTokens.accessToken,
+            refreshToken: newTokens.refreshToken
+        });
+    } catch (error) {
+        return res.status(500).json({ message: 'Terjadi kesalahan server', error: error.message });
+    }
+};
+
+// POST /api/auth/logout (REQ-AUT-09)
+exports.logout = async (req, res) => {
+    try {
+        const { refreshToken } = req.body;
+        if (refreshToken) {
+            const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+            await db.query('UPDATE refresh_tokens SET revoked = TRUE WHERE token_hash = ?', [tokenHash]);
+        }
+        return res.status(200).json({ message: 'Logout berhasil' });
+    } catch (error) {
+        return res.status(500).json({ message: 'Terjadi kesalahan server', error: error.message });
+    }
+};
+
+// GET /api/auth/me (REQ-AUT-10)
+exports.me = async (req, res) => {
+    try {
+        const [users] = await db.query('SELECT id, name, email, created_at FROM users WHERE id = ?', [req.user.id]);
+        if (users.length === 0) {
+            return res.status(404).json({ message: 'User tidak ditemukan' });
+        }
+        return res.status(200).json({ user: users[0] });
+    } catch (error) {
+        return res.status(500).json({ message: 'Terjadi kesalahan server', error: error.message });
+    }
+};
