@@ -18,7 +18,9 @@ app.get('/api/health', async (req, res) => {
     }
 });
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
+const authRoutes = require('../routes/authRoutes');
+app.use('/api/auth', authRoutes);
 app.listen(PORT, () => {
     console.log(`Server berjalan di http://localhost:${PORT}`);
 });
