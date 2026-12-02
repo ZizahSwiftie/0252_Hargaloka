@@ -4,8 +4,8 @@
   "description": "",
   "main": "src/config/app.js",
   "scripts": {
-    "start": "node src/app.js",
-    "dev": "nodemon src/app.js"
+    "start": "node src/config/app.js",
+    "dev": "nodemon src/config/app.js"
   },
   "keywords": [],
   "author": "",
