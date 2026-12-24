@@ -1,5 +1,8 @@
 package com.example.hargaloka.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,10 +16,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.hargaloka.data.local.LocalImageHelper
 import com.example.hargaloka.data.model.PriceReportDto
 import com.example.hargaloka.data.model.StoreDto
 import com.example.hargaloka.ui.viewmodel.ProductUiState
@@ -194,9 +199,20 @@ private fun ReportPriceDialog(
     onDismiss: () -> Unit,
     onSubmit: (storeId: Int, price: Double) -> Unit
 ) {
+    val context = LocalContext.current
     var selectedStore by remember { mutableStateOf(stores.firstOrNull()) }
     var expanded by remember { mutableStateOf(false) }
     var priceText by remember { mutableStateOf("") }
+    var selectedPhotoPath by remember { mutableStateOf<String?>(null) }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            val savedPath = LocalImageHelper.saveImageToInternalStorage(context, it)
+            selectedPhotoPath = savedPath
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -241,6 +257,16 @@ private fun ReportPriceDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                OutlinedButton(
+                    onClick = { galleryLauncher.launch("image/*") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (selectedPhotoPath != null) "Foto Bukti Terpilih ✓"
+                        else "Pilih Foto Bukti (Opsional)"
+                    )
+                }
             }
         },
         confirmButton = {
