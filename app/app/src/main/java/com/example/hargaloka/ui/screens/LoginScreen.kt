@@ -10,6 +10,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.hargaloka.ui.viewmodel.AuthUiState
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.example.hargaloka.R
+import androidx.compose.ui.layout.ContentScale
 
 @Composable
 fun LoginScreen(
@@ -23,23 +27,30 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Hargaloka",
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Image(
+            painter = painterResource(id = R.drawable.hargalokalogo),
+            contentDescription = "Logo Hargaloka",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth(0.7f)
+                .height(72.dp)
         )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
         Text(
             text = "Bandingkan harga pangan dengan mudah",
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         OutlinedTextField(
             value = email,
