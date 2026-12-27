@@ -1,292 +1,186 @@
 package com.example.hargaloka.ui.screens
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.hargaloka.data.local.LocalImageHelper
-import com.example.hargaloka.data.model.PriceReportDto
-import com.example.hargaloka.data.model.StoreDto
-import com.example.hargaloka.ui.viewmodel.ProductUiState
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.hargaloka.AppContainer
+import com.example.hargaloka.data.remote.PriceRow
+import com.example.hargaloka.ui.components.CenterMessage
+import com.example.hargaloka.ui.components.CollectMessages
+import com.example.hargaloka.ui.components.ConfirmDialog
+import com.example.hargaloka.ui.components.ScreenTopBar
+import com.example.hargaloka.ui.components.TargetPriceDialog
+import com.example.hargaloka.ui.theme.GreenContainer
+import com.example.hargaloka.ui.theme.PriceGreen
+import com.example.hargaloka.ui.vmFactory
+import com.example.hargaloka.util.formatDate
+import com.example.hargaloka.util.formatRupiah
+import com.example.hargaloka.viewmodel.ProductDetailViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+// SCR-04 Detail Produk: harga terbaru per toko (termurah di atas), lapor harga, pantau harga
 @Composable
 fun ProductDetailScreen(
-    productState: ProductUiState,
-    onBackClick: () -> Unit,
-    onToggleWatchlist: (Int) -> Unit,
-    onSubmitReport: (productId: Int, storeId: Int, price: Double, onSuccess: () -> Unit) -> Unit
+    container: AppContainer,
+    productId: Int,
+    snackbar: SnackbarHostState,
+    onBack: () -> Unit,
+    onReport: (Int) -> Unit
 ) {
-    val product = productState.selectedProduct
-    var showReportDialog by remember { mutableStateOf(false) }
-    val isSaved = product != null && productState.watchlist.any { it.product_id == product.id }
+    val vm: ProductDetailViewModel = viewModel(
+        key = "product_$productId",
+        factory = vmFactory { ProductDetailViewModel(container.repository, productId) }
+    )
+    val state by vm.state.collectAsState()
+    val userId by container.tokenStore.userId.collectAsState(initial = null)
+    var showEdit by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    var showWatch by remember { mutableStateOf(false) }
+    CollectMessages(vm.messages, snackbar)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(product?.name ?: "Detail Produk") },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
-                    }
-                },
-                actions = {
-                    if (product != null) {
-                        IconButton(onClick = { onToggleWatchlist(product.id) }) {
-                            Icon(
-                                imageVector = if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = "Simpan ke Watchlist",
-                                tint = if (isSaved) MaterialTheme.colorScheme.error else LocalContentColor.current
-                            )
-                        }
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            if (product != null) {
-                ExtendedFloatingActionButton(
-                    onClick = { showReportDialog = true },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text("Lapor Harga") }
-                )
+    val product = state.product
+    val isOwner = product != null && userId != null && product.createdBy == userId
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar("Detail Produk", onBack = onBack) {
+            if (isOwner) {
+                IconButton(onClick = { showEdit = true }) { Icon(Icons.Default.Edit, contentDescription = "Ubah produk") }
+                IconButton(onClick = { showDelete = true }) { Icon(Icons.Default.Delete, contentDescription = "Hapus produk") }
             }
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp)
-        ) {
-            if (product != null) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(product.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        val detailSubtitle = buildString {
-                            append(product.category_name ?: "Umum")
-                            if (!product.brand.isNullOrBlank()) {
-                                append(" • ${product.brand}")
-                            }
-                            append(" • Ukuran: ${product.size_label ?: "-"}")
-                        }
-                        Text(
-                            text = detailSubtitle,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (product.lowest_price != null) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Harga Termurah: ${formatRupiah(product.lowest_price)}",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+        if (product == null) {
+            if (state.loading) CenterMessage("Memuat...") else CenterMessage(state.error ?: "Produk tidak ditemukan", "Coba lagi", vm::load)
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = GreenContainer)) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(product.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            val info = listOfNotNull(product.brand, product.sizeLabel, product.categoryName).joinToString(" • ")
+                            if (info.isNotEmpty()) Text(info)
+                            Text("Ditambahkan oleh ${product.createdByName ?: "-"}", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "Perbandingan Harga di Toko",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (productState.priceReports.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { onReport(product.id) }, modifier = Modifier.weight(1f)) { Text("Lapor harga") }
+                        OutlinedButton(onClick = { showWatch = true }, modifier = Modifier.weight(1f)) { Text("Pantau harga") }
+                    }
+                }
+                item {
+                    Text("Harga terbaru per toko", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
+                if (state.prices.isEmpty()) {
+                    item {
                         Text(
-                            text = "Belum ada laporan harga. Jadilah yang pertama!",
+                            "Belum ada laporan harga untuk produk ini. Jadilah yang pertama melaporkan.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(productState.priceReports) { report ->
-                            PriceReportCard(report)
-                        }
-                    }
+                    val cheapest = state.prices.first().price
+                    items(state.prices, key = { it.reportId }) { row -> PriceRowCard(row, row.price - cheapest) }
                 }
             }
         }
     }
 
-    if (showReportDialog && product != null) {
-        ReportPriceDialog(
-            stores = productState.stores,
-            isLoading = productState.isLoading,
-            onDismiss = { showReportDialog = false },
-            onSubmit = { storeId, price ->
-                onSubmitReport(product.id, storeId, price) {
-                    showReportDialog = false
-                }
-            }
+    if (showEdit && product != null) {
+        ProductFormDialog(
+            initial = product,
+            categories = state.categories,
+            saving = state.saving,
+            onDismiss = { showEdit = false },
+            onSave = { body -> vm.updateProduct(body) { showEdit = false } }
+        )
+    }
+    if (showDelete) {
+        ConfirmDialog(
+            title = "Hapus produk?",
+            text = "Produk yang masih dipakai laporan harga atau watchlist tidak dapat dihapus.",
+            confirmLabel = "Hapus",
+            onConfirm = {
+                showDelete = false
+                vm.deleteProduct { onBack() }
+            },
+            onDismiss = { showDelete = false }
+        )
+    }
+    if (showWatch && product != null) {
+        TargetPriceDialog(
+            title = "Pantau harga",
+            productName = product.name,
+            initial = null,
+            saving = false,
+            onDismiss = { showWatch = false },
+            onSave = { target -> vm.addToWatchlist(target) { showWatch = false } }
         )
     }
 }
 
 @Composable
-private fun PriceReportCard(report: PriceReportDto) {
+private fun PriceRowCard(row: PriceRow, diff: Int) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = report.store_name ?: "Toko #${report.store_id}",
-                    fontWeight = FontWeight.Bold
-                )
-                if (!report.store_address.isNullOrBlank()) {
-                    Text(
-                        text = report.store_address,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    text = "Dilaporkan oleh ${report.user_name ?: "Anonim"}",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text(
-                text = formatRupiah(report.price),
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReportPriceDialog(
-    stores: List<StoreDto>,
-    isLoading: Boolean,
-    onDismiss: () -> Unit,
-    onSubmit: (storeId: Int, price: Double) -> Unit
-) {
-    val context = LocalContext.current
-    var selectedStore by remember { mutableStateOf(stores.firstOrNull()) }
-    var expanded by remember { mutableStateOf(false) }
-    var priceText by remember { mutableStateOf("") }
-    var selectedPhotoPath by remember { mutableStateOf<String?>(null) }
-
-    val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let {
-            val savedPath = LocalImageHelper.saveImageToInternalStorage(context, it)
-            selectedPhotoPath = savedPath
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Lapor Harga Baru") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded }
-                ) {
-                    OutlinedTextField(
-                        value = selectedStore?.name ?: "Pilih Toko",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Toko") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        stores.forEach { store ->
-                            DropdownMenuItem(
-                                text = { Text(store.name) },
-                                onClick = {
-                                    selectedStore = store
-                                    expanded = false
-                                }
-                            )
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(row.storeName, fontWeight = FontWeight.SemiBold)
+                    if (row.isCheapest) {
+                        Surface(color = PriceGreen, shape = MaterialTheme.shapes.small) {
+                            Text("Termurah", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                         }
                     }
                 }
-
-                OutlinedTextField(
-                    value = priceText,
-                    onValueChange = { priceText = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Harga (Rp)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    "${formatDate(row.reportedAt)} • oleh ${row.reporterName ?: "-"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                OutlinedButton(
-                    onClick = { galleryLauncher.launch("image/*") },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        if (selectedPhotoPath != null) "Foto Bukti Terpilih ✓"
-                        else "Pilih Foto Bukti (Opsional)"
-                    )
-                }
+                if (!row.note.isNullOrBlank()) Text(row.note, style = MaterialTheme.typography.bodySmall)
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val price = priceText.toDoubleOrNull()
-                    val storeId = selectedStore?.id
-                    if (price != null && price > 0 && storeId != null) {
-                        onSubmit(storeId, price)
-                    }
-                },
-                enabled = !isLoading && selectedStore != null && priceText.isNotBlank()
-            ) {
-                Text("Kirim")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Batal")
+            Column(horizontalAlignment = Alignment.End) {
+                Text(formatRupiah(row.price), fontWeight = FontWeight.Bold, color = if (row.isCheapest) PriceGreen else MaterialTheme.colorScheme.onSurface)
+                if (diff > 0) Text("+${formatRupiah(diff)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         }
-    )
+    }
 }
