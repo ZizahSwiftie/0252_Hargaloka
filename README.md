@@ -20,7 +20,7 @@ Node.js + Express, MySQL.
 | Perbandingan harga | Selesai |
 
 ## Progres Mingguan
-### Minggu 1 (24 Nov 2026)
+### 📅 Minggu 1 (24 Nov 2026)
 - Membuat repository dan struktur folder
 - Menyelesaikan dokumen SRS (docs/)
 
