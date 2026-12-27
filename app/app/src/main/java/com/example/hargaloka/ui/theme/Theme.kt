@@ -5,29 +5,22 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val LightColorScheme = lightColorScheme(
-    primary = HargalokaGreen,
+private val LightColors = lightColorScheme(
+    primary = GreenPrimary,
     onPrimary = Color.White,
-    primaryContainer = HargalokaGreenLight,
-    onPrimaryContainer = HargalokaGreenDark,
-    secondary = HargalokaGreenDark,
-    onSecondary = Color.White,
-    secondaryContainer = HargalokaGreenLight,
-    onSecondaryContainer = HargalokaGreenDark,
-    background = HargalokaBackground,
-    onBackground = HargalokaOnBackground,
-    surface = HargalokaSurface,
-    onSurface = HargalokaOnBackground,
-    surfaceVariant = HargalokaSurfaceVariant,
-    onSurfaceVariant = HargalokaOnSurfaceVariant
+    primaryContainer = GreenContainer,
+    onPrimaryContainer = Color(0xFF00201A),
+    secondary = Color(0xFF4A635C),
+    secondaryContainer = GreenAccent,
+    background = GreenBackground,
+    surface = Color.White,
+    surfaceVariant = GreenContainer
 )
 
 @Composable
-fun HargalokaTheme(
-    content: @Composable () -> Unit
-) {
+fun HargalokaTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = LightColorScheme,
+        colorScheme = LightColors,
         typography = Typography,
         content = content
     )
