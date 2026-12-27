@@ -1,87 +1,59 @@
 package com.example.hargaloka.data.remote
 
-import com.example.hargaloka.data.model.BasicMessageResponse
-import com.example.hargaloka.data.model.LoginRequest
-import com.example.hargaloka.data.model.LoginResponse
-import com.example.hargaloka.data.model.MeResponse
-import com.example.hargaloka.data.model.RefreshRequest
-import com.example.hargaloka.data.model.RegisterRequest
-import com.example.hargaloka.data.model.RegisterResponse
-import com.example.hargaloka.data.model.*
-import retrofit2.Response
-import retrofit2.http.*
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
 
+// Daftar endpoint backend (sesuai SRS subbab 4.3)
 interface ApiService {
-    @POST("auth/register")
-    suspend fun register(@Body request: RegisterRequest): Response<RegisterResponse>
 
-    @POST("auth/login")
-    suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
+    // --- Autentikasi ---
+    @POST("auth/register") suspend fun register(@Body body: RegisterRequest): MessageResponse
+    @POST("auth/login") suspend fun login(@Body body: LoginRequest): AuthResponse
+    @POST("auth/refresh") suspend fun refresh(@Body body: RefreshRequest): TokenResponse
+    @POST("auth/logout") suspend fun logout(@Body body: RefreshRequest): MessageResponse
+    @GET("auth/me") suspend fun me(): MeResponse
 
-    @POST("auth/refresh")
-    suspend fun refresh(@Body request: RefreshRequest): Response<LoginResponse>
+    // --- Kategori ---
+    @GET("categories") suspend fun getCategories(@Query("q") q: String? = null): List<Category>
+    @POST("categories") suspend fun addCategory(@Body body: CategoryBody): Category
+    @PUT("categories/{id}") suspend fun updateCategory(@Path("id") id: Int, @Body body: CategoryBody): Category
+    @DELETE("categories/{id}") suspend fun deleteCategory(@Path("id") id: Int): MessageResponse
 
-    @POST("auth/logout")
-    suspend fun logout(@Body request: RefreshRequest): Response<BasicMessageResponse>
+    // --- Toko ---
+    @GET("stores") suspend fun getStores(@Query("q") q: String? = null): List<Store>
+    @POST("stores") suspend fun addStore(@Body body: StoreBody): Store
+    @PUT("stores/{id}") suspend fun updateStore(@Path("id") id: Int, @Body body: StoreBody): Store
+    @DELETE("stores/{id}") suspend fun deleteStore(@Path("id") id: Int): MessageResponse
 
-    @GET("auth/me")
-    suspend fun getMe(@Header("Authorization") token: String): Response<MeResponse>
-    // --- CATEGORIES & STORES ---
-    @GET("categories")
-    suspend fun getCategories(): Response<List<CategoryDto>>
-
-    @GET("stores")
-    suspend fun getStores(): Response<List<StoreDto>>
-
-    // --- PRODUCTS ---
-    @GET("products")
-    suspend fun getProducts(
-        @Query("search") search: String? = null,
+    // --- Produk ---
+    @GET("products") suspend fun getProducts(
+        @Query("q") q: String? = null,
         @Query("category_id") categoryId: Int? = null
-    ): Response<List<ProductDto>>
+    ): List<Product>
+    @GET("products/{id}") suspend fun getProduct(@Path("id") id: Int): Product
+    @GET("products/{id}/prices") suspend fun getPrices(@Path("id") id: Int): List<PriceRow>
+    @POST("products") suspend fun addProduct(@Body body: ProductBody): Product
+    @PUT("products/{id}") suspend fun updateProduct(@Path("id") id: Int, @Body body: ProductBody): Product
+    @DELETE("products/{id}") suspend fun deleteProduct(@Path("id") id: Int): MessageResponse
 
-    @GET("products/{id}")
-    suspend fun getProductDetail(@Path("id") id: Int): Response<ProductDto>
+    // --- Laporan harga ---
+    @GET("price-reports") suspend fun getReports(
+        @Query("q") q: String? = null,
+        @Query("mine") mine: Boolean? = null
+    ): List<Report>
+    @GET("price-reports/{id}") suspend fun getReport(@Path("id") id: Int): Report
+    @POST("price-reports") suspend fun addReport(@Body body: ReportBody): Report
+    @PUT("price-reports/{id}") suspend fun updateReport(@Path("id") id: Int, @Body body: ReportBody): Report
+    @DELETE("price-reports/{id}") suspend fun deleteReport(@Path("id") id: Int): MessageResponse
 
-    // --- PRICE REPORTS ---
-    @GET("price-reports")
-    suspend fun getPriceReports(
-        @Query("product_id") productId: Int? = null
-    ): Response<List<PriceReportDto>>
-
-    @POST("price-reports")
-    suspend fun createPriceReport(
-        @Header("Authorization") token: String,
-        @Body request: CreatePriceReportRequest
-    ): Response<BasicMessageResponse>
-
-    // --- WATCHLIST ---
-    @GET("watchlists")
-    suspend fun getWatchlist(
-        @Header("Authorization") token: String
-    ): Response<List<WatchlistItemDto>>
-
-    @POST("watchlists/{productId}")
-    suspend fun addToWatchlist(
-        @Header("Authorization") token: String,
-        @Path("productId") productId: Int
-    ): Response<BasicMessageResponse>
-
-    @DELETE("watchlists/{productId}")
-    suspend fun removeFromWatchlist(
-        @Header("Authorization") token: String,
-        @Path("productId") productId: Int
-    ): Response<BasicMessageResponse>
-
-    @POST("products")
-    suspend fun createProduct(
-        @Header("Authorization") token: String,
-        @Body request: CreateProductRequest
-    ): Response<Unit>
-
-    @POST("stores")
-    suspend fun createStore(
-        @Header("Authorization") token: String,
-        @Body request: CreateStoreRequest
-    ): Response<Unit>
+    // --- Watchlist ---
+    @GET("watchlists") suspend fun getWatchlists(@Query("q") q: String? = null): List<Watch>
+    @POST("watchlists") suspend fun addWatch(@Body body: WatchCreateBody): Watch
+    @PUT("watchlists/{id}") suspend fun updateWatch(@Path("id") id: Int, @Body body: WatchUpdateBody): Watch
+    @DELETE("watchlists/{id}") suspend fun deleteWatch(@Path("id") id: Int): MessageResponse
 }
